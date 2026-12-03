@@ -154,7 +154,31 @@ class BaseAieraResponse(BaseModel):
         description="Important instructions from the API",
     )
 
-    error: Optional[str] = Field(None, description="Error message if request failed")
+    error: Optional[str] = Field(
+        None,
+        description=(
+            "Set when the call failed. The call still returns as a normal result, so check this field: "
+            "when it is present there is no data, and error_code and retryable say what kind of failure it was. "
+            "On tools that return their data under response, the three fields can appear inside response instead."
+        ),
+    )
+
+    error_code: Optional[str] = Field(
+        None,
+        description=(
+            "Machine-readable kind of failure, present with error. One of: not_authenticated, not_entitled, "
+            "not_found, not_found_or_not_entitled, invalid_argument, rate_limited, timeout, search_failed, "
+            "temporarily_unavailable, source_unreadable, error (unclassified)."
+        ),
+    )
+
+    retryable: Optional[bool] = Field(
+        None,
+        description=(
+            "Present with error. True when the same call, sent again unchanged, may succeed. "
+            "False means change the request or stop."
+        ),
+    )
 
 
 class PaginatedResponse(BaseAieraResponse):

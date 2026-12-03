@@ -101,6 +101,24 @@ class TestAvailableTools:
         assert result.error == raw["error"]
         assert result.available_tools == ["available_tools"]
 
+    async def test_upstream_error_code_and_retryable_are_propagated(self):
+        # CORE-5887: the code lets a host tell bad credentials from missing access
+        # without reading the message
+        raw = {
+            "error": "The user is not properly authenticated with Aiera. Please instruct the user to re-authenticate.",
+            "error_code": "not_authenticated",
+            "retryable": False,
+        }
+        with patch(
+            "aiera_mcp.tools.common.tools.make_aiera_request", new=AsyncMock(return_value=raw)
+        ), patch("aiera_mcp.tools.common.tools.get_api_key", return_value="bad"), patch(
+            "aiera_mcp.tools.common.tools.get_http_client", new=AsyncMock(return_value=object())
+        ):
+            result = await available_tools(AvailableToolsArgs())
+        assert result.error == raw["error"]
+        assert result.error_code == "not_authenticated"
+        assert result.retryable is False
+
     async def test_no_error_field_when_upstream_succeeds(self):
         with patch(
             "aiera_mcp.tools.common.tools.make_aiera_request", new=AsyncMock(return_value={"endpoints": []})
@@ -109,3 +127,4 @@ class TestAvailableTools:
         ):
             result = await available_tools(AvailableToolsArgs())
         assert result.error is None
+        assert result.error_code is None and result.retryable is None

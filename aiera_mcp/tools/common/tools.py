@@ -171,7 +171,10 @@ async def available_tools(
     # Propagate an upstream error (e.g. an invalid / unauthenticated API key) instead
     # of silently returning a near-empty tool list. Hosts use it to tell "bad
     # credentials" from "few permissions" (CORE-4557).
-    upstream_error = raw_response.get("error") if isinstance(raw_response, dict) else None
+    # error_code and retryable come with it, so a host can tell bad credentials
+    # (not_authenticated) from missing access (not_entitled) without reading the message.
+    upstream = raw_response if isinstance(raw_response, dict) else {}
+    upstream_error = upstream.get("error")
 
     endpoints = raw_response.get("endpoints", []) if isinstance(raw_response, dict) else []
 
@@ -193,4 +196,6 @@ async def available_tools(
         available_tools=sorted(tool_names),
         hidden_tools=sorted(hidden_tools),
         error=upstream_error,
+        error_code=upstream.get("error_code") if upstream_error else None,
+        retryable=upstream.get("retryable") if upstream_error else None,
     )
