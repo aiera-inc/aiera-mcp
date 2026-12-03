@@ -158,7 +158,8 @@ class BaseAieraResponse(BaseModel):
         None,
         description=(
             "Set when the call failed. The call still returns as a normal result, so check this field: "
-            "when it is present there is no data, and error_code and retryable say what kind of failure it was."
+            "when it is present there is no data, and error_code and retryable say what kind of failure it was. "
+            "On tools that return their data under response, the three fields can appear inside response instead."
         ),
     )
 
