@@ -130,6 +130,8 @@ class FindCompanyDocsArgs(BaseToolArgs, BloombergTickerMixin, CategoriesKeywords
 
     MULTIPLE COMPANIES: For multiple companies, pass bloomberg_ticker as a single comma-separated string (e.g. "AAPL:US,MSFT:US") in one call.
 
+    SIZE LIMIT: each call has a time budget of a few seconds. There is no fixed company limit: the cost grows with the number of companies and the length of the date range, so a request that works for one date range can fail for a longer one. A call that goes over returns an error with error_code='timeout'; retrying it unchanged will not help. To stay under it, send about 10 companies per call and keep the date range bounded, or use search_company_docs for keyword discovery.
+
     This tool provides access to company-published documents with summaries and metadata.
     """
 
