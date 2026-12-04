@@ -271,7 +271,10 @@ class GetWatchlistConstituentsArgs(BaseToolArgs):
 
 
 class GetAvailableWatchlistsArgs(BaseToolArgs):
-    """Retrieve all available watchlists with their IDs, names, and descriptions. Used to find valid watchlist IDs for filtering other tools."""
+    """Retrieve all available watchlists with their IDs, names, and descriptions. Used to find valid watchlist IDs for filtering other tools.
+
+    COUNTS: the response states how many watchlists there are in pagination.total_count. When asked how many, report that number; do not count the list yourself.
+    """
 
     self_identification: Optional[str] = Field(
         default=None,
@@ -295,7 +298,10 @@ class GetAvailableWatchlistsArgs(BaseToolArgs):
 
 
 class GetAvailableIndexesArgs(BaseToolArgs):
-    """Retrieve all available stock market indices with their IDs, names, and descriptions. Used to find valid index IDs for filtering other tools."""
+    """Retrieve all available stock market indices with their IDs, names, and descriptions. Used to find valid index IDs for filtering other tools.
+
+    COUNTS: the response states how many indices there are in pagination.total_count. When asked how many, report that number; do not count the list yourself.
+    """
 
     self_identification: Optional[str] = Field(
         default=None,
@@ -309,7 +315,10 @@ class GetAvailableIndexesArgs(BaseToolArgs):
 
 
 class GetSectorsAndSubsectorsArgs(BaseToolArgs):
-    """Retrieve all available sectors and subsectors with their IDs, names, and hierarchical relationships. Used to find valid sector/subsector IDs for filtering other tools."""
+    """Retrieve all available sectors and subsectors with their IDs, names, and hierarchical relationships. Used to find valid sector/subsector IDs for filtering other tools.
+
+    COUNTS: the response states the number of sectors in pagination.total_count, the number of subsectors across all of them in total_subsector_count, and each sector's own subsector_count. When asked how many, report those numbers; do not count or add up the lists yourself.
+    """
 
     self_identification: Optional[str] = Field(
         default=None,
