@@ -8,13 +8,9 @@ To make the tools in the Aiera MCP tools package (aiera-mcp) behave predictably 
 
 All code in `aiera_mcp/` that defines tools, tool descriptions and schemas, argument models, instructions and templates returned to clients, and the shaping of results returned to clients, whether written by people or AI agents. This policy supports the Secure Development Policy (Secure System Engineering Principles, AI Components, System Security Testing) and Trust Services Criteria CC8.1 (changes are designed, tested and approved) and CC7.1 (vulnerabilities are identified).
 
-It also supports ISO/IEC 42001 controls A.6.2 (AI system life cycle), A.8 (information for interested parties) and A.9 (use of AI systems).
+It also supports ISO/IEC 42001's expectations for documenting what an AI system does for its users.
 
 ## Policy
-
-### Intended Use
-
-- The package's intended use is retrieving Aiera content the calling user is entitled to, for that user, through an MCP client or an Aiera product. A tool or option that serves another purpose (writing to customer systems, acting for a different user, general web access) is outside the intended use and needs the Security Delegate's approval first.
 
 ### Tools
 

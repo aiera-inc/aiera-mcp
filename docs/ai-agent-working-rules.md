@@ -8,7 +8,7 @@ To set what AI coding agents (Claude Code, Codex and others) may and may not do 
 
 All work in this repository by AI agents, run by a developer. The other policies in `docs/` apply to agents in full; this policy adds the rules specific to how agents work. It supports the Secure Development Policy (change control: no change is developed, tested and deployed by a single actor without review) and Trust Services Criteria CC8.1.
 
-It also supports ISO/IEC 42001 controls A.3.2 (AI roles and responsibilities) and A.6 (responsible AI system life cycle).
+It also supports ISO/IEC 42001's expectations for a responsible AI development process.
 
 ## Policy
 

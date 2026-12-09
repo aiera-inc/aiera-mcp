@@ -8,7 +8,7 @@ To make sure changes to the Aiera MCP tools package (aiera-mcp) are tested well 
 
 All code in `aiera_mcp/` and the tests in `tests/`, whether written by Aiera personnel, contractors or AI coding agents. This package is used by AieraChat and the hosted Aiera MCP server, which are in scope for SOC 2. This policy carries out the testing requirements of the Secure Development Policy (System Change Control, System Security Testing) and the Operations Security Policy (change management, separation of environments), and supports Trust Services Criteria CC8.1 (test system changes before implementation) and CC7.1 (detect vulnerabilities).
 
-It also supports ISO/IEC 42001 control A.6.2.4 (AI system verification and validation).
+It also supports ISO/IEC 42001's expectations for verifying AI system changes.
 
 ## Policy
 
