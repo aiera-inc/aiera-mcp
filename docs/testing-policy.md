@@ -8,6 +8,8 @@ To make sure changes to the Aiera MCP tools package (aiera-mcp) are tested well 
 
 All code in `aiera_mcp/` and the tests in `tests/`, whether written by Aiera personnel, contractors or AI coding agents. This package is used by AieraChat and the hosted Aiera MCP server, which are in scope for SOC 2. This policy carries out the testing requirements of the Secure Development Policy (System Change Control, System Security Testing) and the Operations Security Policy (change management, separation of environments), and supports Trust Services Criteria CC8.1 (test system changes before implementation) and CC7.1 (detect vulnerabilities).
 
+It also supports ISO/IEC 42001 control A.6.2.4 (AI system verification and validation).
+
 ## Policy
 
 ### Running Tests
@@ -82,6 +84,7 @@ Tool names, argument schemas, descriptions, annotations and the registry are con
 
 - A change to a tool's name, arguments, description, annotations or response shape shall update `tests/unit/test_registry_parity.py` and `tests/unit/test_tool_annotations.py` as needed, and say in the pull request what clients will see differently.
 - Args model docstrings and `Field(description=...)` text are read by client models (see CLAUDE.md, "Docstrings"); review them as prompts: no internal notes, no instructions beyond what the tool needs.
+- The verification record for a tool-contract change is the test result stated in its pull request: the command run, the summary line, and which contract tests changed.
 - Releases are git tags (`v1.3.x`; the version comes from the tag through hatch-vcs). A contract change is called out in the pull request so whoever tags the next release can note it, and so consumers that pin a commit can run their own tests and evaluations before moving the pin.
 
 ### Security-Relevant Code

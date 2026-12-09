@@ -8,6 +8,8 @@ To keep credentials, AI interaction data and personal data out of logs, traces, 
 
 All logging, tracing, metrics and error reporting emitted by code in `aiera_mcp/`, in every environment, whether written by people or AI agents. This package logs through Python's `logging`; where the logs go is set by the host (the hosted Aiera MCP server sends them to Aiera's log platform). This policy carries out the Operations Security Policy (Logging and Monitoring, Protection of Log Information) and the Data Management Policy (AI Interaction Data) for this repository, and supports Trust Services Criteria CC7.2 (monitor system components for anomalies) and CC6.1.
 
+It also supports ISO/IEC 42001 control A.6.2.8 (AI system event logs).
+
 ## Policy
 
 ### Never Log
@@ -22,6 +24,10 @@ Log an identifier instead: `user_id`, `organization_id`, session or message ID, 
 ### Tool Arguments
 
 Tool arguments are chosen by a model from the user's words, so a search query or a question can carry prompt text. Log the tool name, which arguments were present, and non-free-text values (tickers, IDs, dates, page numbers). Free-text arguments (`query`, `search`, `question` and similar) are logged as length and hash only.
+
+### Event Records
+
+- Tool events are logged by identifier: tool name, outcome (success or error type), latency, request and response sizes, and request ID. Free-text argument values are never logged; structured values follow "Tool Arguments" above.
 
 ### Personal Data
 

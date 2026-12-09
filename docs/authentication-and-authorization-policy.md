@@ -10,6 +10,8 @@ All code in `aiera_mcp/` that obtains, holds or sends a credential, and every to
 
 This policy carries out the Access Control Policy (least privilege, unique identities) and the Cryptography Policy (key handling) for this repository, and supports Trust Services Criteria CC6.1 (logical access security), CC6.2 and CC6.3 (authorization tied to identity) and CC6.7 (restrict transmission).
 
+It also supports ISO/IEC 42001 controls A.9 (use of AI systems, here limited to the calling user's entitled content) and A.10 (responsibilities shared with the host).
+
 ## Policy
 
 ### One User, One Key, Per Call

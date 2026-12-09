@@ -16,6 +16,8 @@ This policy carries out, for this repository:
 - Aiera's Content Contribution Agreements, the standard agreement each research contributor signs, whose terms apply to all contributor research content (see "Contributor Research Content" below), and Aiera's agreements with other content providers;
 - Trust Services Criteria CC6.1 (logical access), CC6.7 (restrict and protect data in transmission) and CC8.1 (protect confidential information during development and testing).
 
+It also supports ISO/IEC 42001 controls A.7 (data for AI systems) and A.10 (third-party and customer relationships).
+
 ## Policy
 
 ### Data Classes
@@ -44,6 +46,13 @@ Treat anything you can't place as AI interaction data.
 
 - Tool arguments and licensed content shall not be used to train, fine-tune or evaluate models, build datasets or tune descriptions, except evaluation data built from synthetic or public content, or content whose provider agreement allows that use, approved by its owner in Aiera.
 - Licensed content shall be used only as its provider's agreement allows. Code that changes how a provider's content is retrieved, shaped, cached or reported needs a reviewer to confirm the change fits those terms; ask the Security Delegate when unsure.
+
+- No dataset for training, fine-tuning or evaluating a model is built from tool output unless it has a provenance record: its source, the agreement that allows the use, how it was prepared, its owner in Aiera, and its retention.
+
+### Shared Responsibility
+
+- Once a result leaves the package, the host application and the client's model provider govern it: where it is stored, how long it is kept, and what the model does with it. The package is responsible for what it sends and records; it doesn't claim controls over content after it is returned.
+- With `compact=true`, the Aiera API calls a model to compact the response. That model is an AI component and shall use an approved provider under the AI Data Handling Policy that governs the Aiera API; the package shall not call a model provider directly.
 
 ### Contributor Research Content
 

@@ -8,11 +8,18 @@ To make the tools in the Aiera MCP tools package (aiera-mcp) behave predictably 
 
 All code in `aiera_mcp/` that defines tools, tool descriptions and schemas, argument models, instructions and templates returned to clients, and the shaping of results returned to clients, whether written by people or AI agents. This policy supports the Secure Development Policy (Secure System Engineering Principles, AI Components, System Security Testing) and Trust Services Criteria CC8.1 (changes are designed, tested and approved) and CC7.1 (vulnerabilities are identified).
 
+It also supports ISO/IEC 42001 controls A.6.2 (AI system life cycle), A.8 (information for interested parties) and A.9 (use of AI systems).
+
 ## Policy
+
+### Intended Use
+
+- The package's intended use is retrieving Aiera content the calling user is entitled to, for that user, through an MCP client or an Aiera product. A tool or option that serves another purpose (writing to customer systems, acting for a different user, general web access) is outside the intended use and needs the Security Delegate's approval first.
 
 ### Tools
 
 - Each tool does one documented thing. Its name, description, `inputSchema` and annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`, set in `tool_annotations_from_config` in `aiera_mcp/server.py`) shall match what it actually does, with a test that checks the annotations.
+- Tool descriptions, annotations and the README describe what each tool actually does and what data it sends to Aiera, including the tool-call record and readership reporting. A change to a tool's behaviour updates them in the same pull request.
 - Tools are read-only by default. A tool that writes, sends or records anything (today only the readership-reporting tools) shall say so in its registry entry and description, record only what its purpose needs (document IDs, not content), and be reviewed by the Security Delegate when added or widened.
 - Only the trusted-web tool reaches beyond Aiera's own content (`open_world`). It calls the Aiera API's trusted-web endpoint (`aiera_mcp/tools/web/tools.py:31`); the package doesn't fetch web pages itself. Results shall come only from Aiera-approved domains, enforced by the API, whatever domains a model asks for. A new tool that reaches the open web needs the Security Delegate's approval.
 - Tools run with the calling user's own credential and entitlements, never a shared or service credential (Authentication and Authorization Policy).
