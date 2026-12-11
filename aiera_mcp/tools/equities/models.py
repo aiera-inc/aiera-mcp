@@ -355,6 +355,12 @@ class GetFinancialsArgs(BaseToolArgs, BloombergTickerMixin):
     - Balance Sheet: Assets, liabilities, equity, cash position, debt
     - Cash Flow Statement: Operating cash flow, CapEx, free cash flow, financing activities
 
+    Every metric and every period carries citation_information naming the SEC filings the
+    number came from: the primary Aiera filing_id and accession_number, plus source_documents
+    listing each filing with its Aiera url and original EDGAR url. metadata.lineage is "metric"
+    when the filings are that metric's own sources (as-reported data) and "period" when they
+    are the period's source filings (standardized data). Cite these filings when quoting a value.
+
     WORKFLOW: Use find_equities first to verify the bloomberg_ticker if needed.
     """
 
@@ -422,6 +428,11 @@ class GetRatiosArgs(BaseToolArgs, BloombergTickerMixin):
     - Liquidity ratios (current ratio, quick ratio)
     - Valuation ratios (P/E, P/B, EV/EBITDA)
     - Leverage ratios (debt-to-equity, interest coverage)
+
+    Every ratio and every period carries citation_information naming the SEC filings behind
+    the period's reported figures: the primary Aiera filing_id and accession_number, plus
+    source_documents listing each filing with its Aiera url and original EDGAR url. Cite these
+    filings when quoting a ratio.
 
     WORKFLOW: Use find_equities first to verify the bloomberg_ticker if needed.
     """
