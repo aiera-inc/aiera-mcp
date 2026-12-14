@@ -213,6 +213,16 @@ async def get_financials(args: GetFinancialsArgs) -> GetFinancialsResponse:
     """Retrieve financial data (income statements, balance sheets, cash flow statements) for a company.
 
     REQUIRED: Must include at least one parameter that identifies equity(s), such as bloomberg_ticker.
+
+    Each metric's ``citation_information`` names its primary source filing (Aiera ``filing_id``,
+    ``accession_number``; as-reported metrics also list their own ``source_documents``), and each
+    period's lists every ``source_documents`` entry once. The API builds the filing urls per user.
+
+    Args:
+        args: The validated tool arguments.
+
+    Returns:
+        The API response, passed through unchanged.
     """
     logger.info("tool called: get_financials")
 
@@ -240,6 +250,16 @@ async def get_ratios(args: GetRatiosArgs) -> GetRatiosResponse:
     """Retrieve financial ratios for a company.
 
     REQUIRED: Must include at least one parameter that identifies equity(s), such as bloomberg_ticker.
+
+    Each ratio's ``citation_information`` names the period's primary source filing (Aiera
+    ``filing_id``, ``accession_number``), and each period's lists every ``source_documents`` entry
+    once. The API builds the filing urls per user.
+
+    Args:
+        args: The validated tool arguments.
+
+    Returns:
+        The API response, passed through unchanged.
     """
     logger.info("tool called: get_ratios")
 
