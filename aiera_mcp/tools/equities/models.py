@@ -355,11 +355,13 @@ class GetFinancialsArgs(BaseToolArgs, BloombergTickerMixin):
     - Balance Sheet: Assets, liabilities, equity, cash position, debt
     - Cash Flow Statement: Operating cash flow, CapEx, free cash flow, financing activities
 
-    Every metric and every period carries citation_information naming the SEC filings the
-    number came from: the primary Aiera filing_id and accession_number, plus source_documents
-    listing each filing with its Aiera url and original EDGAR url. metadata.lineage is "metric"
-    when the filings are that metric's own sources (as-reported data) and "period" when they
-    are the period's source filings (standardized data). Cite these filings when quoting a value.
+    Every metric and every period carries citation_information naming the SEC filing the
+    number came from: the primary Aiera filing_id and accession_number, with the period's own
+    10-Q or 10-K first. Each period's citation also lists source_documents, every filing behind
+    the period with its Aiera url and original EDGAR url. metadata.lineage is "metric" when the
+    filing is that metric's own source (as-reported data, which also lists the metric's own
+    source_documents) and "period" when it is the period's source filing (standardized data).
+    Cite these filings when quoting a value.
 
     WORKFLOW: Use find_equities first to verify the bloomberg_ticker if needed.
     """
@@ -429,10 +431,10 @@ class GetRatiosArgs(BaseToolArgs, BloombergTickerMixin):
     - Valuation ratios (P/E, P/B, EV/EBITDA)
     - Leverage ratios (debt-to-equity, interest coverage)
 
-    Every ratio and every period carries citation_information naming the SEC filings behind
-    the period's reported figures: the primary Aiera filing_id and accession_number, plus
-    source_documents listing each filing with its Aiera url and original EDGAR url. Cite these
-    filings when quoting a ratio.
+    Every ratio and every period carries citation_information naming the SEC filing behind the
+    period's reported figures: the primary Aiera filing_id and accession_number, the period's own
+    10-Q or 10-K. Each period's citation also lists source_documents, every filing behind the
+    period with its Aiera url and original EDGAR url. Cite these filings when quoting a ratio.
 
     WORKFLOW: Use find_equities first to verify the bloomberg_ticker if needed.
     """

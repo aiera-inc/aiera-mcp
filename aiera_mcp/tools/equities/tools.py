@@ -214,8 +214,9 @@ async def get_financials(args: GetFinancialsArgs) -> GetFinancialsResponse:
 
     REQUIRED: Must include at least one parameter that identifies equity(s), such as bloomberg_ticker.
 
-    Each metric's ``citation_information`` names its source filings (Aiera ``filing_id``,
-    ``accession_number`` and a ``source_documents`` list); the API builds the filing urls per user.
+    Each metric's ``citation_information`` names its primary source filing (Aiera ``filing_id``,
+    ``accession_number``; as-reported metrics also list their own ``source_documents``), and each
+    period's lists every ``source_documents`` entry once. The API builds the filing urls per user.
 
     Args:
         args: The validated tool arguments.
@@ -250,8 +251,9 @@ async def get_ratios(args: GetRatiosArgs) -> GetRatiosResponse:
 
     REQUIRED: Must include at least one parameter that identifies equity(s), such as bloomberg_ticker.
 
-    Each ratio's ``citation_information`` names the period's source filings (Aiera ``filing_id``,
-    ``accession_number`` and a ``source_documents`` list); the API builds the filing urls per user.
+    Each ratio's ``citation_information`` names the period's primary source filing (Aiera
+    ``filing_id``, ``accession_number``), and each period's lists every ``source_documents`` entry
+    once. The API builds the filing urls per user.
 
     Args:
         args: The validated tool arguments.
