@@ -42,4 +42,5 @@ dev = [
     "pytest-asyncio>=1.2.0",
     "pre-commit>=4.0.0",
     "hatch-vcs>=0.4.0",
+    "hypothesis>=6.100",
 ]

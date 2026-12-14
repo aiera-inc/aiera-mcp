@@ -10,10 +10,19 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 import httpx
+from hypothesis import settings as hypothesis_settings
 from unittest.mock import AsyncMock, MagicMock
 
 from aiera_mcp.tools.base import get_http_client
 from aiera_mcp import get_api_key
+
+# Hypothesis profiles (docs/testing-policy.md): `ci` is what CI runs, `dev` keeps the
+# library defaults for local runs. Select with HYPOTHESIS_PROFILE=ci.
+hypothesis_settings.register_profile(
+    "ci", max_examples=200, derandomize=True, deadline=500
+)
+hypothesis_settings.register_profile("dev")
+hypothesis_settings.load_profile(os.getenv("HYPOTHESIS_PROFILE", "dev"))
 
 
 # Test configuration

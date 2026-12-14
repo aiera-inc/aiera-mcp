@@ -2,10 +2,17 @@
 
 """Company docs domain models for Aiera MCP."""
 
-from pydantic import BaseModel, Field, field_validator, field_serializer
+from pydantic import (
+    BaseModel,
+    Field,
+    field_validator,
+    field_serializer,
+    model_validator,
+)
 from typing import List, Optional, Any, Union
 
-from ..common.models import BaseAieraResponse, CompactArgsMixin
+from ..common.batch import MAX_BATCH_IDS, join_ids, merge_requested_ids
+from ..common.models import BaseAieraResponse, BatchLookupResponse, CompactArgsMixin
 
 
 # Mixins for validation (extracted from original params.py)
@@ -263,6 +270,10 @@ class GetCompanyDocArgs(BaseToolArgs, CompactArgsMixin):
     - Use this when you need full metadata for specific documents
     - For browsing documents by type/date, use find_company_docs instead
 
+    BATCH: Pass one id as company_doc_id, or up to 10 ids as company_doc_ids (a list or a
+    comma-separated string) to retrieve several documents in one call. Each document is an item
+    in response.data, and ids that returned nothing are listed in not_found.
+
     WORKFLOW: Use find_company_docs first to obtain valid company_doc_ids.
     """
 
@@ -281,9 +292,45 @@ class GetCompanyDocArgs(BaseToolArgs, CompactArgsMixin):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    company_doc_id: str = Field(
-        description="Unique identifier for the company document. Obtain company_doc_id from find_company_docs results. Example: '12345'"
+    company_doc_id: Optional[Union[str, int]] = Field(
+        default=None,
+        description="Unique identifier for one company document. Obtain company_doc_id from find_company_docs results. Example: '12345'. Either company_doc_id or company_doc_ids is required.",
     )
+
+    company_doc_ids: Optional[Union[str, List[Union[str, int]]]] = Field(
+        default=None,
+        description=f"Up to {MAX_BATCH_IDS} company document identifiers to retrieve in one call, as a list or a comma-separated string. Example: [12345, 12346]. Either company_doc_id or company_doc_ids is required.",
+    )
+
+    @field_validator("company_doc_id", mode="before")
+    @classmethod
+    def coerce_company_doc_id_to_str(cls, v):
+        """Accept both string and int company document IDs."""
+        if v is not None:
+            return str(v)
+        return v
+
+    @field_validator("company_doc_ids", mode="before")
+    @classmethod
+    def coerce_company_doc_ids(cls, v):
+        """Accept a list or a comma-separated string of string or int company document IDs."""
+        return join_ids(v, "company_doc_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct company document ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.company_doc_id, self.company_doc_ids], "company_doc_ids"
+        )
 
 
 class GetCompanyDocCategoriesArgs(BaseToolArgs, BloombergTickerMixin):
@@ -417,7 +464,7 @@ class FindCompanyDocsResponse(BaseAieraResponse):
     response: Optional[Any] = Field(None, description="Response data from the API")
 
 
-class GetCompanyDocResponse(BaseAieraResponse):
+class GetCompanyDocResponse(BatchLookupResponse):
     """Response for get_company_doc tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")

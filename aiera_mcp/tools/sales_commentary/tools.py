@@ -5,6 +5,7 @@
 import logging
 
 from ..base import get_http_client, make_aiera_request
+from ..common.batch import fetch_documents_by_id
 from ..utils import strip_ticker_exchange_suffix
 from ... import get_api_key
 from .models import (
@@ -22,7 +23,9 @@ FIND_ENDPOINT = "/chat-support/find-sales-commentary"
 READERSHIP_ENDPOINT = "/chat-support/report-readership"
 
 
-async def find_sales_commentary(args: FindSalesCommentaryArgs) -> FindSalesCommentaryResponse:
+async def find_sales_commentary(
+    args: FindSalesCommentaryArgs,
+) -> FindSalesCommentaryResponse:
     """Find sales commentary emails with filter-based discovery and cursor pagination."""
     logger.info("tool called: find_sales_commentary")
 
@@ -64,25 +67,50 @@ async def find_sales_commentary(args: FindSalesCommentaryArgs) -> FindSalesComme
     return response
 
 
-async def get_sales_commentary(args: GetSalesCommentaryArgs) -> GetSalesCommentaryResponse:
-    """Retrieve one sales commentary email including its body sections."""
+async def get_sales_commentary(
+    args: GetSalesCommentaryArgs,
+) -> GetSalesCommentaryResponse:
+    """Retrieve one or more sales commentary emails including their body sections.
+
+    One id is a plain pass-through of the endpoint's response. Several ids fan out
+    to one request per id and merge the emails into ``response.result``.
+
+    Args:
+        args: The document id(s) to retrieve and the usual transport options.
+
+    Returns:
+        The email(s) under ``response.result``.
+    """
     logger.info("tool called: get_sales_commentary")
 
     client = await get_http_client(None)
     api_key = get_api_key()
 
+    ids = args.requested_ids()
     params = args.model_dump(exclude_none=True)
+    params.pop("document_id", None)
+    params.pop("document_ids", None)
     params["include_content"] = "true"
 
-    raw_response = await make_aiera_request(
-        client=client,
-        method="GET",
-        endpoint=FIND_ENDPOINT,
-        api_key=api_key,
-        params=params,
-    )
+    async def request(request_params):
+        return await make_aiera_request(
+            client=client,
+            method="GET",
+            endpoint=FIND_ENDPOINT,
+            api_key=api_key,
+            params=request_params,
+        )
 
-    response = GetSalesCommentaryResponse.model_validate(raw_response)
+    if len(ids) == 1:
+        response = GetSalesCommentaryResponse.model_validate(
+            await request({**params, "document_id": ids[0]})
+        )
+    else:
+        batch = await fetch_documents_by_id(ids, params, request)
+        response = batch.apply(
+            GetSalesCommentaryResponse(), {"result": batch.documents}
+        )
+
     if args.exclude_instructions:
         response.instructions = []
     return response
@@ -104,7 +132,11 @@ async def report_sales_commentary_usage(
 
     body = {
         "items": [
-            {"research_id": doc_id, "access_type": "summarize", "content_type": "sales_commentary"}
+            {
+                "research_id": doc_id,
+                "access_type": "summarize",
+                "content_type": "sales_commentary",
+            }
             for doc_id in ids
         ],
     }

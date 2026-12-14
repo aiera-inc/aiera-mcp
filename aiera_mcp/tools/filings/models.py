@@ -2,10 +2,17 @@
 
 """Filings domain models for Aiera MCP."""
 
-from pydantic import BaseModel, Field, field_validator, field_serializer
-from typing import Optional, Any, Union
+from pydantic import (
+    BaseModel,
+    Field,
+    field_validator,
+    field_serializer,
+    model_validator,
+)
+from typing import List, Optional, Any, Union
 
-from ..common.models import BaseAieraResponse, CompactArgsMixin
+from ..common.batch import MAX_BATCH_IDS, join_ids, merge_requested_ids
+from ..common.models import BaseAieraResponse, BatchLookupResponse, CompactArgsMixin
 
 
 # Mixins for validation (extracted from original params.py)
@@ -157,6 +164,10 @@ class GetFilingArgs(BaseToolArgs, CompactArgsMixin):
     - Use this when you need full filing content for a specific document
     - For finding specific disclosures or risk factors, prefer search_filings instead
 
+    BATCH: Pass one id as filing_id, or up to 10 ids as filing_ids (a list or a comma-separated
+    string) to retrieve several filings in one call. Each filing is an item in response.data, and
+    ids that returned nothing are listed in not_found.
+
     WORKFLOW: Use find_filings first to obtain valid filing_ids.
     """
 
@@ -175,8 +186,14 @@ class GetFilingArgs(BaseToolArgs, CompactArgsMixin):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    filing_id: Union[str, int] = Field(
-        description="Unique identifier for the SEC filing. Obtain filing_id from find_filings or search_filings results. Example: '98765'"
+    filing_id: Optional[Union[str, int]] = Field(
+        default=None,
+        description="Unique identifier for one SEC filing. Obtain filing_id from find_filings or search_filings results. Example: '98765'. Either filing_id or filing_ids is required.",
+    )
+
+    filing_ids: Optional[Union[str, List[Union[str, int]]]] = Field(
+        default=None,
+        description=f"Up to {MAX_BATCH_IDS} filing identifiers to retrieve in one call, as a list or a comma-separated string. Example: [98765, 98766]. Either filing_id or filing_ids is required.",
     )
 
     @field_validator("filing_id", mode="before")
@@ -187,6 +204,26 @@ class GetFilingArgs(BaseToolArgs, CompactArgsMixin):
             return str(v)
         return v
 
+    @field_validator("filing_ids", mode="before")
+    @classmethod
+    def coerce_filing_ids(cls, v):
+        """Accept a list or a comma-separated string of string or int filing IDs."""
+        return join_ids(v, "filing_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct filing ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids([self.filing_id, self.filing_ids], "filing_ids")
+
 
 # Response models - pass through API response structure
 class FindFilingsResponse(BaseAieraResponse):
@@ -195,7 +232,7 @@ class FindFilingsResponse(BaseAieraResponse):
     response: Optional[Any] = Field(None, description="Response data from the API")
 
 
-class GetFilingResponse(BaseAieraResponse):
+class GetFilingResponse(BatchLookupResponse):
     """Response for get_filing tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")

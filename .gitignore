@@ -29,3 +29,6 @@ __pycache__
 .vim
 
 *.env
+
+# Hypothesis example database
+.hypothesis/
