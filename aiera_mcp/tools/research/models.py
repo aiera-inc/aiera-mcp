@@ -2,12 +2,20 @@
 
 """Research domain models for Aiera MCP."""
 
-from pydantic import BaseModel, Field, field_validator, field_serializer
+from pydantic import (
+    BaseModel,
+    Field,
+    field_validator,
+    field_serializer,
+    model_validator,
+)
 from typing import List, Optional, Any, Union
 
+from ..common.batch import MAX_BATCH_IDS, join_ids, merge_requested_ids
 from ..common.models import (
     BaseAieraArgs,
     BaseAieraResponse,
+    BatchLookupResponse,
     CompactArgsMixin,
     StrictArgsMixin,
 )
@@ -268,6 +276,11 @@ class GetResearchArgs(BaseAieraArgs, CompactArgsMixin):
     - Use this when you need full metadata for a specific research report
     - For finding specific topics across research, prefer search_research instead
 
+    BATCH: Pass one id as document_id, or up to 10 ids as document_ids (a list or a
+    comma-separated string) to retrieve several reports in one call. Each report is an item in
+    response.result; ids that returned nothing are listed in not_found and ids whose retrieval
+    failed in errors.
+
     WORKFLOW: Use find_research first to obtain valid document_ids.
 
     EXTRACTION STATUS: The response includes ``prose_available`` (bool) and
@@ -293,15 +306,48 @@ class GetResearchArgs(BaseAieraArgs, CompactArgsMixin):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    document_id: str = Field(
+    document_id: Optional[str] = Field(
+        default=None,
         min_length=1,
         description=(
-            "Unique identifier for the research report. Pass the document_id returned by "
+            "Unique identifier for one research report. Pass the document_id returned by "
             "find_research / search_research VERBATIM — do not strip suffixes (e.g., the "
             "trailing '_604' on Deutsche IDs is part of the canonical ID, not an optional "
-            "chunk marker). A malformed or partial ID returns a misleading 'not entitled' error."
+            "chunk marker). A malformed or partial ID returns a misleading 'not entitled' error. "
+            "Either document_id or document_ids is required."
         ),
     )
+
+    document_ids: Optional[Union[str, List[str]]] = Field(
+        default=None,
+        description=(
+            f"Up to {MAX_BATCH_IDS} document_ids to retrieve in one call, as a list or a "
+            "comma-separated string, each passed VERBATIM. Either document_id or document_ids "
+            "is required."
+        ),
+    )
+
+    @field_validator("document_ids", mode="before")
+    @classmethod
+    def coerce_document_ids(cls, v):
+        """Accept a list or a comma-separated string of document IDs."""
+        return join_ids(v, "document_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct document ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.document_id, self.document_ids], "document_ids"
+        )
 
 
 class GetResearchProvidersArgs(BaseToolArgs):
@@ -643,7 +689,7 @@ class FindResearchResponse(BaseAieraResponse):
     response: Optional[Any] = Field(None, description="Response data from the API")
 
 
-class GetResearchResponse(BaseAieraResponse):
+class GetResearchResponse(BatchLookupResponse):
     """Response for get_research tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")
@@ -757,6 +803,11 @@ class GetResearchMetadataArgs(BaseAieraArgs):
     - For a targeted slice, pass ``fields`` with dot-paths (call
       get_research_metadata_fields first to discover valid paths).
 
+    BATCH: Pass one id as document_id, or up to 10 ids as document_ids (a list or a
+    comma-separated string). With one id the response is the metadata record itself; with
+    several, response.documents holds one record per id (each carrying its document_id), ids
+    that returned nothing are listed in not_found and ids whose retrieval failed in errors.
+
     WORKFLOW: find_research or search_research -> document_id -> get_research_metadata.
     Repeated elements beyond ``max_list_items`` are truncated with a ``<key>__truncated``
     marker of shown/total counts.
@@ -777,13 +828,46 @@ class GetResearchMetadataArgs(BaseAieraArgs):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    document_id: str = Field(
+    document_id: Optional[str] = Field(
+        default=None,
         min_length=1,
         description=(
-            "Unique identifier for the research report. Pass the document_id returned by "
-            "find_research / search_research VERBATIM — do not strip prefixes or suffixes."
+            "Unique identifier for one research report. Pass the document_id returned by "
+            "find_research / search_research VERBATIM — do not strip prefixes or suffixes. "
+            "Either document_id or document_ids is required."
         ),
     )
+
+    document_ids: Optional[Union[str, List[str]]] = Field(
+        default=None,
+        description=(
+            f"Up to {MAX_BATCH_IDS} document_ids to retrieve in one call, as a list or a "
+            "comma-separated string, each passed VERBATIM. Either document_id or document_ids "
+            "is required."
+        ),
+    )
+
+    @field_validator("document_ids", mode="before")
+    @classmethod
+    def coerce_document_ids(cls, v):
+        """Accept a list or a comma-separated string of document IDs."""
+        return join_ids(v, "document_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct document ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.document_id, self.document_ids], "document_ids"
+        )
 
     fields: Optional[str] = Field(
         default=None,
@@ -836,7 +920,7 @@ class GetResearchMetadataFieldsArgs(BaseAieraArgs):
     )
 
 
-class GetResearchMetadataResponse(BaseAieraResponse):
+class GetResearchMetadataResponse(BatchLookupResponse):
     """Response for get_research_metadata tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")
@@ -876,6 +960,11 @@ class GetResearchMetadataRatingsArgs(BaseAieraArgs):
       text via get_research before reporting the target as unavailable. Never substitute
       a target from an older document.
 
+    BATCH: Pass one id as document_id, or up to 10 ids as document_ids (a list or a
+    comma-separated string). With one id the response is the ratings payload itself; with
+    several, response.documents holds one payload per id (each carrying its document_id), ids
+    that returned nothing are listed in not_found and ids whose retrieval failed in errors.
+
     WORKFLOW: find_research or search_research -> document_id -> get_research_metadata_ratings.
     For a company's CURRENT rating/target (not a specific report), use get_current_ratings
     instead — it answers directly without a manual document lookup.
@@ -896,16 +985,49 @@ class GetResearchMetadataRatingsArgs(BaseAieraArgs):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    document_id: str = Field(
+    document_id: Optional[str] = Field(
+        default=None,
         min_length=1,
         description=(
-            "Unique identifier for the research report. Pass the document_id returned by "
-            "find_research / search_research VERBATIM — do not strip prefixes or suffixes."
+            "Unique identifier for one research report. Pass the document_id returned by "
+            "find_research / search_research VERBATIM — do not strip prefixes or suffixes. "
+            "Either document_id or document_ids is required."
         ),
     )
 
+    document_ids: Optional[Union[str, List[str]]] = Field(
+        default=None,
+        description=(
+            f"Up to {MAX_BATCH_IDS} document_ids to retrieve in one call, as a list or a "
+            "comma-separated string, each passed VERBATIM. Either document_id or document_ids "
+            "is required."
+        ),
+    )
 
-class GetResearchMetadataRatingsResponse(BaseAieraResponse):
+    @field_validator("document_ids", mode="before")
+    @classmethod
+    def coerce_document_ids(cls, v):
+        """Accept a list or a comma-separated string of document IDs."""
+        return join_ids(v, "document_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct document ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.document_id, self.document_ids], "document_ids"
+        )
+
+
+class GetResearchMetadataRatingsResponse(BatchLookupResponse):
     """Response for get_research_metadata_ratings tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")

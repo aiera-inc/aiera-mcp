@@ -25,7 +25,8 @@ aiera_mcp/
     registry.py        # TOOL_REGISTRY dict — central tool metadata, descriptions from Args docstrings
     common/
       __init__.py
-      models.py        # BaseAieraArgs, BaseAieraResponse, PaginatedResponse, CitationInfo
+      models.py        # BaseAieraArgs, BaseAieraResponse, BatchLookupResponse, PaginatedResponse, CitationInfo
+      batch.py         # Batch ids for the get_ tools: coercion, MAX_BATCH_IDS cap, not-found detection, per-id fan-out
     events/            # find_events, find_conferences, get_event, get_upcoming_events
     filings/           # find_filings, get_filing
     equities/          # find_equities, get_equity_summaries, get_financials, get_ratios,

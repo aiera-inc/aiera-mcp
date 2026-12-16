@@ -5,6 +5,7 @@
 import logging
 
 from ..base import get_http_client, make_aiera_request
+from ..common.batch import missing_ids, not_found_message
 from ..common.models import is_compacted_response
 from ... import get_api_key
 from .models import (
@@ -46,19 +47,27 @@ async def find_filings(args: FindFilingsArgs) -> FindFilingsResponse:
 
 
 async def get_filing(args: GetFilingArgs) -> GetFilingResponse:
-    """Retrieve an SEC filing, including a summary and other metadata."""
+    """Retrieve one or more SEC filings, including a summary and other metadata.
+
+    Args:
+        args: The filing id(s) to retrieve and the usual transport options.
+
+    Returns:
+        The find-filings response for the requested ids. ``error`` is set when none
+        was found; ``not_found`` lists the ids that returned nothing when some were.
+    """
     logger.info("tool called: get_filing")
 
     # Get client and API key (no context needed for standard MCP)
     client = await get_http_client(None)
     api_key = get_api_key()
 
+    ids = args.requested_ids()
     params = args.model_dump(exclude_none=True)
+    params.pop("filing_id", None)
+    params.pop("filing_ids", None)
+    params["filing_ids"] = ",".join(ids)
     params["include_content"] = "true"
-
-    # Handle special field mapping: filing_id -> filing_ids
-    if "filing_id" in params:
-        params["filing_ids"] = str(params.pop("filing_id"))
 
     raw_response = await make_aiera_request(
         client=client,
@@ -77,7 +86,11 @@ async def get_filing(args: GetFilingArgs) -> GetFilingResponse:
         response_data = response.response or {}
         data = response_data.get("data", []) if isinstance(response_data, dict) else []
         if not data:
-            response.error = f"Filing not found for filing_id '{args.filing_id}'. The filing may not exist or the ID may be invalid. Use find_filings or search_filings to discover valid filing IDs."
+            response.error = not_found_message(
+                "Filing", "filing_id", ids, "find_filings or search_filings"
+            )
+        elif len(ids) > 1:
+            response.not_found = missing_ids(ids, data, ("filing_id",))
 
     if args.exclude_instructions:
         response.instructions = []
