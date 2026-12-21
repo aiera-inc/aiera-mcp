@@ -64,6 +64,8 @@ class FindResearchArgs(StrictArgsMixin, BaseToolArgs):
 
     LEAN LISTING IS ON BY DEFAULT (`lean=true`): to keep pages small, each row's `abstract` is cut to its first 500 characters and its `issuers` list to the first 10 (primary issuers first). Nothing else is removed — titles, authors, dates, ratings, price targets and citation_information are complete. Every row states its own completeness: `abstract_truncated` is always present (true = the abstract continues beyond what is shown, false = it is the whole abstract), and `issuers_total` is always the full issuer count (larger than the length of `issuers` = the list was cut). The response's `lean` block reports how many rows were trimmed. Do not treat a truncated abstract as the whole summary or a capped issuer list as the full coverage of a report. To get what was left out, call get_research for that document_id, or repeat the call with `lean=false` (full abstracts can be 50,000+ characters per row, so pair it with a small page_size).
 
+    HEADLINE AND SUMMARY FIELDS: Read `subtitle` together with `title` when deciding which rows are relevant. Several providers put only the company or sector name in `title` (e.g. "Darden Restaurants") and the report's headline in `subtitle`; the field is omitted when a report has none. `abstract` is the provider's abstract when there is one. When a provider files no abstract but does file a short synopsis, that synopsis is returned as `abstract` and the row carries `abstract_source: "synopsis"`. A row with no `abstract` has neither, which says nothing about the quality of the report. Use these fields only to choose documents; answer from get_research content.
+
     NARROW VS BROAD SCOPE:
     - For narrow queries (≤5 relevant documents expected), use find_research → get_research to retrieve full content from each. Do NOT use search_research for narrow queries; it returns text chunks rather than complete documents.
     - For broad queries (many documents, thematic coverage), use search_research with a descriptive query_text and paginate as needed.
@@ -219,7 +221,7 @@ class FindResearchArgs(StrictArgsMixin, BaseToolArgs):
 
     search: Optional[str] = Field(
         default=None,
-        description="Free-text search term. Matches against title, abstract, and description. Many providers do not tag documents with equity tickers, so text-based search is the most reliable way to find relevant reports. Typical values: a company name or ticker symbol (e.g., 'Netflix', 'NFLX').",
+        description="Free-text search term. Matches against title, subtitle, abstract, synopsis, and description. Many providers do not tag documents with equity tickers, so text-based search is the most reliable way to find relevant reports. Typical values: a company name or ticker symbol (e.g., 'Netflix', 'NFLX').",
     )
 
     search_after: Optional[List[Any]] = Field(
