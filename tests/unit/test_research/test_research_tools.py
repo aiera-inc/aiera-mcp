@@ -111,6 +111,32 @@ class TestFindResearch:
         assert call_args[1]["endpoint"] == "/chat-support/find-research"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "search",
+        [
+            "2282:HK",
+            "QDT:FP",
+            "LTR:AU lithium outlook",
+            "MSFT:US",
+            "068270:KS",
+            "2282 HK",
+            "Netflix",
+        ],
+    )
+    async def test_find_research_sends_search_as_typed(self, mock_http_dependencies, search):
+        """CORE-6912: the exchange after the colon must reach the API.
+
+        It was stripped here ("2282:HK" went upstream as "2282"), so the API could not
+        resolve non-US tickers in the search term.
+        """
+        mock_http_dependencies["mock_make_request"].return_value = FIND_RESEARCH_RESPONSE
+
+        await find_research(FindResearchArgs(search=search))
+
+        params = mock_http_dependencies["mock_make_request"].call_args[1]["params"]
+        assert params["search"] == search
+
+    @pytest.mark.asyncio
     async def test_find_research_with_author_ids(self, mock_http_dependencies):
         """Test find_research maps author_ids to author_person_ids."""
         mock_http_dependencies["mock_make_request"].return_value = FIND_RESEARCH_RESPONSE
