@@ -5,7 +5,6 @@
 import logging
 
 from ..base import get_http_client, make_aiera_request
-from ..utils import strip_ticker_exchange_suffix
 from ... import get_api_key
 from .models import (
     FindResearchArgs,
@@ -58,13 +57,12 @@ async def find_research(args: FindResearchArgs) -> FindResearchResponse:
 
     params = args.model_dump(exclude_none=True)
 
-    # Strip Bloomberg-style exchange suffixes (``MSFT:US``) from the free-text search
-    # before sending it upstream. The research index analyzer doesn't tokenize the
-    # colon cleanly, so suffixed tickers silently return zero results. Client
-    # templates that emit Bloomberg-formatted identifiers (e.g. NB Equities) rely on
-    # this normalization to get useful matches.
-    if params.get("search"):
-        params["search"] = strip_ticker_exchange_suffix(params["search"])
+    # ``search`` goes upstream as typed. A Bloomberg-style exchange suffix (``2282:HK``)
+    # used to be stripped here, but the API now resolves tickers in the search term and
+    # needs the exchange to find non-US listings: ``2282`` alone is not a ticker it can
+    # resolve, so MGM China's notes were missed (CORE-6912). The API drops the suffix
+    # itself for its text match, so client templates that emit Bloomberg-formatted
+    # identifiers still get the text matches they got before.
 
     # Map tool parameter names to API parameter names (comma-separated strings)
     if "author_ids" in params:

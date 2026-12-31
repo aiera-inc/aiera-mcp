@@ -221,7 +221,7 @@ class FindResearchArgs(StrictArgsMixin, BaseToolArgs):
 
     search: Optional[str] = Field(
         default=None,
-        description="Free-text search term. Matches against title, subtitle, abstract, synopsis, and description. Many providers do not tag documents with equity tickers, so text-based search is the most reliable way to find relevant reports. Typical values: a company name or ticker symbol (e.g., 'Netflix', 'NFLX').",
+        description="Free-text search term. Matches against title, subtitle, abstract, synopsis, and description. Many providers do not tag documents with equity tickers, so text-based search is the most reliable way to find relevant reports. Typical values: a company name or ticker symbol (e.g., 'Netflix', 'NFLX'). A ticker for a non-US listing needs its exchange code, written with a colon or a space (e.g., '2282:HK' or '2282 HK').",
     )
 
     search_after: Optional[List[Any]] = Field(

@@ -134,8 +134,11 @@ def strip_ticker_exchange_suffix(text: str) -> str:
     The research index analyzer doesn't currently tokenize the colon cleanly, so a
     search string containing ``MSFT:US`` produces zero results on multiple providers
     even though ``MSFT`` alone returns a healthy match set. This helper strips the
-    suffix defensively before the text is sent to ``find_research`` / ``search_research``
-    so client templates that emit Bloomberg-formatted tickers don't silently fail.
+    suffix defensively before the text is sent to ``find_sales_commentary`` so client
+    templates that emit Bloomberg-formatted tickers don't silently fail.
+
+    Not used for ``find_research``: its endpoint resolves tickers in the search term
+    and needs the exchange, and strips the suffix for its own text match (CORE-6912).
 
     Only the two-letter exchange code is stripped (``:US``, ``:LN``, ``:AU``, etc.).
     Other colon-bearing content (URLs, dates, identifiers) is left untouched.
