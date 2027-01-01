@@ -15,6 +15,8 @@ from .models import (
     GetCompanyDocKeywordsResponse,
 )
 from ..base import get_http_client, make_aiera_request
+from ..common.batch import missing_ids, not_found_message
+from ..common.models import is_compacted_response
 from ... import get_api_key
 
 # Setup logging
@@ -52,19 +54,28 @@ async def find_company_docs(args: FindCompanyDocsArgs) -> FindCompanyDocsRespons
 
 
 async def get_company_doc(args: GetCompanyDocArgs) -> GetCompanyDocResponse:
-    """Retrieve a company document, including a summary and other metadata."""
+    """Retrieve one or more company documents, including a summary and other metadata.
+
+    Args:
+        args: The company document id(s) to retrieve and the usual transport options.
+
+    Returns:
+        The find-company-docs response for the requested ids. ``error`` is set when
+        none was found; ``not_found`` lists the ids that returned nothing when some
+        were.
+    """
     logger.info("tool called: get_company_doc")
 
     # Get client and API key (no context needed for standard MCP)
     client = await get_http_client(None)
     api_key = get_api_key()
 
+    ids = args.requested_ids()
     params = args.model_dump(exclude_none=True)
+    params.pop("company_doc_id", None)
+    params.pop("company_doc_ids", None)
+    params["company_doc_ids"] = ",".join(ids)
     params["include_content"] = "true"
-
-    # Handle special field mapping: company_doc_id -> company_doc_ids
-    if "company_doc_id" in params:
-        params["company_doc_ids"] = str(params.pop("company_doc_id"))
 
     raw_response = await make_aiera_request(
         client=client,
@@ -75,6 +86,19 @@ async def get_company_doc(args: GetCompanyDocArgs) -> GetCompanyDocResponse:
     )
 
     response = GetCompanyDocResponse.model_validate(raw_response)
+
+    # Check which requested documents came back. Skip when the body was compacted:
+    # a compacted response carries a summary/preserved shape (no `data` key).
+    if not is_compacted_response(raw_response):
+        response_data = response.response or {}
+        data = response_data.get("data", []) if isinstance(response_data, dict) else []
+        if not data:
+            response.error = not_found_message(
+                "Company document", "company_doc_id", ids, "find_company_docs"
+            )
+        elif len(ids) > 1:
+            response.not_found = missing_ids(ids, data, ("company_doc_id",))
+
     if args.exclude_instructions:
         response.instructions = []
     return response

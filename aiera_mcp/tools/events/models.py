@@ -2,10 +2,17 @@
 
 """Events domain models for Aiera MCP."""
 
-from pydantic import BaseModel, Field, field_validator, field_serializer
+from pydantic import (
+    BaseModel,
+    Field,
+    field_validator,
+    field_serializer,
+    model_validator,
+)
 from typing import Optional, Any, Union, List
 
-from ..common.models import BaseAieraResponse, CompactArgsMixin
+from ..common.batch import MAX_BATCH_IDS, join_ids, merge_requested_ids
+from ..common.models import BaseAieraResponse, BatchLookupResponse, CompactArgsMixin
 
 
 # Mixins for validation (extracted from original params.py)
@@ -347,7 +354,11 @@ class GetEventArgs(BaseToolArgs, CompactArgsMixin):
 
     LIMITATIONS:
     - Transcripts are not available for future events
-    - This tool accepts one event_id per call. For multiple events, issue the calls in parallel where possible rather than sequentially — each call is independent. For broad keyword search across many events, use search_transcripts instead.
+    - For broad keyword search across many events, use search_transcripts instead.
+
+    BATCH: Pass one id as event_id, or up to 10 ids as event_ids (a list or a comma-separated
+    string) to retrieve several events in one call. Each event is an item in response.data, and
+    ids that returned nothing are listed in not_found.
 
     WORKFLOW: Use find_events first to obtain valid event_ids.
     """
@@ -367,8 +378,14 @@ class GetEventArgs(BaseToolArgs, CompactArgsMixin):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    event_id: Union[str, int] = Field(
-        description="Unique identifier for the event. Obtain event_id from find_events or search_transcripts results. Example: '12345'"
+    event_id: Optional[Union[str, int]] = Field(
+        default=None,
+        description="Unique identifier for one event. Obtain event_id from find_events or search_transcripts results. Example: '12345'. Either event_id or event_ids is required.",
+    )
+
+    event_ids: Optional[Union[str, List[Union[str, int]]]] = Field(
+        default=None,
+        description=f"Up to {MAX_BATCH_IDS} event identifiers to retrieve in one call, as a list or a comma-separated string. Example: [12345, 67890]. Either event_id or event_ids is required.",
     )
 
     @field_validator("event_id", mode="before")
@@ -378,6 +395,26 @@ class GetEventArgs(BaseToolArgs, CompactArgsMixin):
         if v is not None:
             return str(v)
         return v
+
+    @field_validator("event_ids", mode="before")
+    @classmethod
+    def coerce_event_ids(cls, v):
+        """Accept a list or a comma-separated string of string or int event IDs."""
+        return join_ids(v, "event_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct event ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids([self.event_id, self.event_ids], "event_ids")
 
 
 class GetUpcomingEventsArgs(BaseToolArgs, BloombergTickerMixin):
@@ -449,7 +486,7 @@ class FindConferencesResponse(BaseAieraResponse):
     response: Optional[Any] = Field(None, description="Response data from the API")
 
 
-class GetEventResponse(BaseAieraResponse):
+class GetEventResponse(BatchLookupResponse):
     """Response for get_event tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")

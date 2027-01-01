@@ -3,8 +3,10 @@
 """Research tools for Aiera MCP."""
 
 import logging
+from typing import Any, Dict, Optional
 
 from ..base import get_http_client, make_aiera_request
+from ..common.batch import fetch_documents_by_id
 from ..utils import strip_ticker_exchange_suffix
 from ... import get_api_key
 from .models import (
@@ -317,29 +319,83 @@ async def get_research_country_codes(
     return response
 
 
-async def get_research(args: GetResearchArgs) -> GetResearchResponse:
-    """Retrieve a research report, including content, summary and other metadata."""
-    logger.info("tool called: get_research")
+async def _get_documents(
+    args,
+    endpoint: str,
+    response_model,
+    extra_params: Optional[Dict[str, Any]] = None,
+    unwrap_result_list: bool = True,
+):
+    """Fetch the document(s) an Args model requests from a single-document endpoint.
 
-    # Get client and API key (no context needed for standard MCP)
+    One id is a plain pass-through of the endpoint's response. Several ids fan out
+    to one request per id and merge: ``response.result`` holds the documents when
+    the endpoint returns ``{"result": [doc]}``, otherwise ``response.documents``
+    holds one body per id.
+
+    Args:
+        args: An Args model with ``requested_ids()``, ``document_id``,
+            ``document_ids`` and ``exclude_instructions``.
+        endpoint: The chat-support endpoint to call.
+        response_model: The tool's response model class.
+        extra_params: Query parameters added to every request.
+        unwrap_result_list: Whether the endpoint wraps its document in ``result``.
+
+    Returns:
+        The populated response model instance.
+    """
     client = await get_http_client(None)
     api_key = get_api_key()
 
+    ids = args.requested_ids()
     params = args.model_dump(exclude_none=True)
-    params["include_content"] = "true"
+    params.pop("document_id", None)
+    params.pop("document_ids", None)
+    params.update(extra_params or {})
 
-    raw_response = await make_aiera_request(
-        client=client,
-        method="GET",
-        endpoint="/chat-support/find-research",
-        api_key=api_key,
-        params=params,
-    )
+    async def request(request_params: Dict[str, Any]) -> Any:
+        return await make_aiera_request(
+            client=client,
+            method="GET",
+            endpoint=endpoint,
+            api_key=api_key,
+            params=request_params,
+        )
 
-    response = GetResearchResponse.model_validate(raw_response)
+    if len(ids) == 1:
+        response = response_model.model_validate(
+            await request({**params, "document_id": ids[0]})
+        )
+    else:
+        batch = await fetch_documents_by_id(
+            ids, params, request, unwrap_result_list=unwrap_result_list
+        )
+        body_key = "result" if unwrap_result_list else "documents"
+        response = batch.apply(response_model(), {body_key: batch.documents})
+
     if args.exclude_instructions:
         response.instructions = []
     return response
+
+
+async def get_research(args: GetResearchArgs) -> GetResearchResponse:
+    """Retrieve one or more research reports, including content, summary and other metadata.
+
+    Args:
+        args: The document id(s) to retrieve and the usual transport options.
+
+    Returns:
+        The report(s) under ``response.result``; see ``_get_documents`` for the
+        batch shape.
+    """
+    logger.info("tool called: get_research")
+
+    return await _get_documents(
+        args,
+        "/chat-support/find-research",
+        GetResearchResponse,
+        extra_params={"include_content": "true"},
+    )
 
 
 async def report_research_usage(
@@ -394,23 +450,12 @@ async def get_research_metadata(
     """
     logger.info("tool called: get_research_metadata")
 
-    client = await get_http_client(None)
-    api_key = get_api_key()
-
-    params = args.model_dump(exclude_none=True)
-
-    raw_response = await make_aiera_request(
-        client=client,
-        method="GET",
-        endpoint="/chat-support/get-research-metadata",
-        api_key=api_key,
-        params=params,
+    return await _get_documents(
+        args,
+        "/chat-support/get-research-metadata",
+        GetResearchMetadataResponse,
+        unwrap_result_list=False,
     )
-
-    response = GetResearchMetadataResponse.model_validate(raw_response)
-    if args.exclude_instructions:
-        response.instructions = []
-    return response
 
 
 async def get_research_metadata_fields(
@@ -442,26 +487,22 @@ async def get_research_metadata_fields(
 async def get_research_metadata_ratings(
     args: GetResearchMetadataRatingsArgs,
 ) -> GetResearchMetadataRatingsResponse:
-    """Get the analyst ratings and price targets from a specific research report."""
+    """Get the analyst ratings and price targets from one or more research reports.
+
+    Args:
+        args: The document id(s) to retrieve and the usual transport options.
+
+    Returns:
+        The ratings payload for one id, or ``response.documents`` for several.
+    """
     logger.info("tool called: get_research_metadata_ratings")
 
-    client = await get_http_client(None)
-    api_key = get_api_key()
-
-    params = args.model_dump(exclude_none=True)
-
-    raw_response = await make_aiera_request(
-        client=client,
-        method="GET",
-        endpoint="/chat-support/get-research-metadata-ratings",
-        api_key=api_key,
-        params=params,
+    return await _get_documents(
+        args,
+        "/chat-support/get-research-metadata-ratings",
+        GetResearchMetadataRatingsResponse,
+        unwrap_result_list=False,
     )
-
-    response = GetResearchMetadataRatingsResponse.model_validate(raw_response)
-    if args.exclude_instructions:
-        response.instructions = []
-    return response
 
 
 async def get_current_ratings(

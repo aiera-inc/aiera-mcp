@@ -9,10 +9,17 @@ the research family (find / get / search / usage) without the helper tools: prov
 ids come from get_research_providers, author ids from find / search results.
 """
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from typing import List, Optional, Any, Union
 
-from ..common.models import BaseAieraArgs, BaseAieraResponse, CompactArgsMixin, StrictArgsMixin
+from ..common.batch import MAX_BATCH_IDS, join_ids, merge_requested_ids
+from ..common.models import (
+    BaseAieraArgs,
+    BaseAieraResponse,
+    BatchLookupResponse,
+    CompactArgsMixin,
+    StrictArgsMixin,
+)
 from ..research.models import BaseToolArgs
 from ..utils import correct_bloomberg_ticker
 
@@ -164,6 +171,8 @@ class GetSalesCommentaryArgs(BaseAieraArgs, CompactArgsMixin):
 
     WORKFLOW: Use find_sales_commentary or search_sales_commentary first to obtain valid document_ids.
 
+    BATCH: Pass one id as document_id, or up to 10 ids as document_ids (a list or a comma-separated string) to retrieve several emails in one call. Each email is an item in response.result; ids that returned nothing are listed in not_found and ids whose retrieval failed in errors.
+
     EXTRACTION STATUS: The response includes ``prose_available`` (bool) and ``content_length`` (int). When ``prose_available`` is false the body extracted no meaningful prose — do NOT summarize the content; the subject, synopsis and authors are still trustworthy for identification.
     """
 
@@ -182,10 +191,42 @@ class GetSalesCommentaryArgs(BaseAieraArgs, CompactArgsMixin):
         description="Whether to exclude all instructions from the tool response.",
     )
 
-    document_id: str = Field(
+    document_id: Optional[str] = Field(
+        default=None,
         min_length=1,
-        description="Unique identifier for the sales commentary email. Pass the document_id returned by find_sales_commentary / search_sales_commentary VERBATIM.",
+        description="Unique identifier for one sales commentary email. Pass the document_id returned by find_sales_commentary / search_sales_commentary VERBATIM. Either document_id or document_ids is required.",
     )
+
+    document_ids: Optional[Union[str, List[str]]] = Field(
+        default=None,
+        description=(
+            f"Up to {MAX_BATCH_IDS} document_ids to retrieve in one call, as a list or a "
+            "comma-separated string, each passed VERBATIM. Either document_id or document_ids "
+            "is required."
+        ),
+    )
+
+    @field_validator("document_ids", mode="before")
+    @classmethod
+    def coerce_document_ids(cls, v):
+        """Accept a list or a comma-separated string of document IDs."""
+        return join_ids(v, "document_ids")
+
+    @model_validator(mode="after")
+    def validate_requested_ids(self):
+        """Require at least one id and no more than MAX_BATCH_IDS distinct ids."""
+        self.requested_ids()
+        return self
+
+    def requested_ids(self) -> List[str]:
+        """Return the distinct document ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.document_id, self.document_ids], "document_ids"
+        )
 
 
 class ReportSalesCommentaryUsageArgs(BaseToolArgs):
@@ -218,7 +259,7 @@ class FindSalesCommentaryResponse(BaseAieraResponse):
     response: Optional[Any] = Field(None, description="Response data from the API")
 
 
-class GetSalesCommentaryResponse(BaseAieraResponse):
+class GetSalesCommentaryResponse(BatchLookupResponse):
     """Response for get_sales_commentary tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")
@@ -227,8 +268,12 @@ class GetSalesCommentaryResponse(BaseAieraResponse):
 class ReportSalesCommentaryUsageResponse(BaseAieraResponse):
     """Response for report_sales_commentary_usage tool."""
 
-    submitted: Optional[int] = Field(default=None, description="Number of document IDs submitted to the endpoint.")
-    published: Optional[int] = Field(default=None, description="Number of readership events successfully published.")
+    submitted: Optional[int] = Field(
+        default=None, description="Number of document IDs submitted to the endpoint."
+    )
+    published: Optional[int] = Field(
+        default=None, description="Number of readership events successfully published."
+    )
     skipped: Optional[int] = Field(
         default=None,
         description="Number of IDs that were dropped (typically due to missing entitlement on the document).",

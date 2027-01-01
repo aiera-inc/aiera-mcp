@@ -106,13 +106,13 @@ Work by an AI agent is complete only when the agent has:
 
 | Area | State |
 | --- | --- |
-| Suite | 641 tests collected with `uv run pytest --collect-only` on 2026-12-09, under `tests/unit/` (per-domain tool and model tests) and `tests/test_tools.py` |
+| Suite | 720 tests collected with `uv run pytest --collect-only` on 2026-12-14, under `tests/unit/` (per-domain tool and model tests), `tests/property/` and `tests/test_tools.py` |
 | CI | None: there is no `.github/workflows/` directory. Tests and hooks run only on developers' machines |
 | Coverage | Not measured in CI. The `pytest-cov` pre-push hook runs `poetry run pytest --cov=aiera_mcp` (`.pre-commit-config.yaml:39`), but the project uses uv, and `pytest-cov` is not in the dev dependencies, so the hook fails as written |
-| Property-based tests | None; Hypothesis is not a dependency. The first pull request that needs it adds it to the `dev` dependency group, creates `tests/property/` and registers the profiles |
+| Property-based tests | Hypothesis is in the `dev` dependency group and the `ci` and `dev` profiles are registered in `tests/conftest.py`. `tests/property/test_batch_ids.py` covers the id-list coercion, cap and lookup helpers the batch `get_` tools share. Other argument coercion, pagination, query building and the key provider are still example-based only |
 | Boundary tests | Example-based tests exist for argument coercion (`tests/unit/test_arg_coercion_validators.py`), strict arguments (`tests/unit/test_common/test_strict_args.py`), the API key provider (`tests/unit/test_api_key_provider.py`), serialization (`tests/unit/test_serialization_comprehensive.py`) and annotations (`tests/unit/test_tool_annotations.py`). No generated or hostile-input tests yet |
 | Hygiene | A stale `tests/unit/test_company_docs/test_company_docs_tools.py.bak` is tracked in git; delete it in a later change |
-| Gaps to enforce | A CI workflow running pytest and the hooks on every pull request; a fixed pre-push hook; Hypothesis and `tests/property/` |
+| Gaps to enforce | A CI workflow running pytest and the hooks on every pull request (with `HYPOTHESIS_PROFILE=ci`); a fixed pre-push hook; property tests for the remaining boundaries listed above |
 
 ## Exceptions
 

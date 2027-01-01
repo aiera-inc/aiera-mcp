@@ -9,9 +9,10 @@ from pydantic import (
     field_serializer,
     model_validator,
 )
-from typing import Optional, Any, Union
+from typing import List, Optional, Any, Union
 
-from ..common.models import BaseAieraResponse, CompactArgsMixin
+from ..common.batch import MAX_BATCH_IDS, join_ids, merge_requested_ids
+from ..common.models import BaseAieraResponse, BatchLookupResponse, CompactArgsMixin
 
 
 # Mixins for validation (extracted from original params.py)
@@ -179,8 +180,10 @@ class GetThirdBridgeEventArgs(BaseToolArgs, CompactArgsMixin):
     - Use this for full context on expert insights and analysis
     - For finding specific topics across multiple events, use find_third_bridge_events with filtering
 
-    LIMITATIONS:
-    - If you need multiple events, make separate sequential calls (one event_id per call)
+    BATCH: Pass one id as thirdbridge_event_id or aiera_event_id, or up to 10 ids in total as
+    thirdbridge_event_ids and/or aiera_event_ids (each a list or a comma-separated string) to
+    retrieve several events in one call. Each event is an item in response.data, and ids that
+    returned nothing are listed in not_found.
 
     WORKFLOW / WHICH ID TO PASS:
     - If the previous tool was ``find_third_bridge_events``: pass its ``event_id`` field as
@@ -190,7 +193,8 @@ class GetThirdBridgeEventArgs(BaseToolArgs, CompactArgsMixin):
       because it's the provider's canonical id.
     - If the previous tool was ``search_thirdbridge``: pass its ``aiera_event_id`` field as
       ``aiera_event_id`` (integer). ``search_thirdbridge`` doesn't surface the Third-Bridge id.
-    - Only one of the two is required. Passing both is redundant; passing neither is an error.
+    - At least one id of either kind is required. Passing both kinds for the same event is
+      redundant; passing no id at all is an error.
     """
 
     self_identification: Optional[str] = Field(
@@ -229,13 +233,84 @@ class GetThirdBridgeEventArgs(BaseToolArgs, CompactArgsMixin):
         ),
     )
 
+    thirdbridge_event_ids: Optional[Union[str, List[str]]] = Field(
+        default=None,
+        description=(
+            f"Up to {MAX_BATCH_IDS} Third Bridge event identifiers (hex strings) to retrieve in one "
+            "call, as a list or a comma-separated string. Counted together with aiera_event_ids "
+            "against the per-call limit."
+        ),
+    )
+
+    aiera_event_ids: Optional[Union[str, List[Union[int, str]]]] = Field(
+        default=None,
+        description=(
+            f"Up to {MAX_BATCH_IDS} Aiera event IDs (integers) to retrieve in one call, as a list "
+            "or a comma-separated string. Counted together with thirdbridge_event_ids against the "
+            "per-call limit."
+        ),
+    )
+
+    @field_validator("thirdbridge_event_ids", mode="before")
+    @classmethod
+    def coerce_thirdbridge_event_ids(cls, v):
+        """Accept a list or a comma-separated string of Third Bridge event IDs."""
+        return join_ids(v, "thirdbridge_event_ids")
+
+    @field_validator("aiera_event_ids", mode="before")
+    @classmethod
+    def coerce_aiera_event_ids(cls, v):
+        """Accept a list or a comma-separated string of string or int Aiera event IDs."""
+        return join_ids(v, "aiera_event_ids")
+
     @model_validator(mode="after")
     def validate_at_least_one_id(self):
-        if not self.thirdbridge_event_id and not self.aiera_event_id:
+        """Require at least one id of either kind and no more than MAX_BATCH_IDS in total."""
+        if not self.requested_ids():
             raise ValueError(
-                "At least one of 'thirdbridge_event_id' or 'aiera_event_id' must be provided."
+                "At least one of 'thirdbridge_event_id', 'thirdbridge_event_ids', "
+                "'aiera_event_id' or 'aiera_event_ids' must be provided."
             )
         return self
+
+    def requested_thirdbridge_ids(self) -> List[str]:
+        """Return the distinct Third Bridge event ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.thirdbridge_event_id, self.thirdbridge_event_ids],
+            "thirdbridge_event_ids",
+            require=False,
+        )
+
+    def requested_aiera_ids(self) -> List[str]:
+        """Return the distinct Aiera event ids requested, singular argument first.
+
+        Returns:
+            The ids as strings, in the order given.
+        """
+        return merge_requested_ids(
+            [self.aiera_event_id, self.aiera_event_ids],
+            "aiera_event_ids",
+            require=False,
+        )
+
+    def requested_ids(self) -> List[str]:
+        """Return every id requested, Third Bridge ids first, bounded by MAX_BATCH_IDS.
+
+        Returns:
+            The distinct ids as strings.
+
+        Raises:
+            ValueError: When the two kinds together exceed MAX_BATCH_IDS.
+        """
+        return merge_requested_ids(
+            [self.requested_thirdbridge_ids(), self.requested_aiera_ids()],
+            "thirdbridge_event_ids and aiera_event_ids",
+            require=False,
+        )
 
 
 # Response models - pass through API response structure
@@ -245,7 +320,7 @@ class FindThirdBridgeEventsResponse(BaseAieraResponse):
     response: Optional[Any] = Field(None, description="Response data from the API")
 
 
-class GetThirdBridgeEventResponse(BaseAieraResponse):
+class GetThirdBridgeEventResponse(BatchLookupResponse):
     """Response for get_third_bridge_event tool - passes through the API response structure."""
 
     response: Optional[Any] = Field(None, description="Response data from the API")

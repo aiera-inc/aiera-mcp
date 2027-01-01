@@ -181,6 +181,32 @@ class BaseAieraResponse(BaseModel):
     )
 
 
+class BatchLookupResponse(BaseAieraResponse):
+    """Base for the get_ tools that accept several ids per call.
+
+    ``not_found`` and ``errors`` are only set on a call that requested more than one
+    id and found at least one of them; when nothing was found, ``error`` is set
+    as on a single-id call.
+    """
+
+    response: Optional[Any] = Field(None, description="Response data from the API")
+
+    not_found: Optional[List[str]] = Field(
+        None,
+        description=(
+            "Requested ids the API returned nothing for. Absent when every requested id was found."
+        ),
+    )
+
+    errors: Optional[List[Dict[str, Any]]] = Field(
+        None,
+        description=(
+            "Per-id failures of a batch call, each with the id, error, error_code and retryable. "
+            "Absent when no id failed."
+        ),
+    )
+
+
 class PaginatedResponse(BaseAieraResponse):
     """Base for paginated list responses."""
 

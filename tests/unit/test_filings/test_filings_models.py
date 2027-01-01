@@ -150,12 +150,12 @@ class TestGetFilingArgs:
         assert args.include_base_instructions is True
 
     def test_get_filing_args_required_field(self):
-        """Test that filing_id is required."""
+        """Test that a filing id is required (filing_id or filing_ids)."""
         with pytest.raises(ValidationError) as exc_info:
             GetFilingArgs()
 
-        assert "filing_id" in str(exc_info.value)
-        assert "Field required" in str(exc_info.value)
+        assert "filing_ids" in str(exc_info.value)
+        assert "At least one id is required" in str(exc_info.value)
 
 
 @pytest.mark.unit
